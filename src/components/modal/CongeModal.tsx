@@ -1,3 +1,4 @@
+// src/components/modal/CongeModal.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
@@ -10,7 +11,8 @@ import { debounce } from 'lodash';
 
 interface User {
   id: number;
-  role: string;
+  roles?: string[];
+  agentId?: number;      // ← ID de l'agent lié à l'utilisateur
   nom?: string;
   prenom?: string;
 }
@@ -27,7 +29,7 @@ interface CongeModalProps {
     dateFin?: string;
     motif?: string;
   };
-  currentUser?: User;   // nouvelle prop
+  currentUser?: User;
 }
 
 interface FormData {
@@ -39,10 +41,11 @@ interface FormData {
 }
 
 const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge, currentUser }) => {
-  const isAgent = currentUser?.role === 'AGENT';
+  const userRole = currentUser?.roles?.[0] || '';
+  const isAgent = userRole === 'AGENT';
 
-  // Valeur par défaut du champ agent si l'utilisateur est AGENT
-  const defaultAgentId = isAgent ? currentUser?.id ?? null : null;
+  // 🔥 Pour un agent, on force l'ID de l'agent (agentId), pas l'ID de l'utilisateur
+  const defaultAgentId = isAgent ? currentUser?.agentId ?? null : null;
 
   const [form, setForm] = useState<FormData>({
     idAgent: conge?.idAgent ?? defaultAgentId,
@@ -58,7 +61,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Charger les types de congé (toujours nécessaire)
   useEffect(() => {
     if (isOpen && typesConge.length === 0) {
       congesService.getTypesConge()
@@ -67,19 +69,15 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
     }
   }, [isOpen, typesConge.length]);
 
-  // Charger la liste des agents seulement si l'utilisateur n'est pas un agent
-  // et si on n'a pas encore d'options
   useEffect(() => {
     if (!isOpen) return;
     if (isAgent) {
-      // Préremplir l'option avec l'agent lui-même
-      if (currentUser) {
+      if (currentUser?.agentId) {
         const label = `${currentUser.nom ?? ''} ${currentUser.prenom ?? ''}`.trim() || 'Moi';
-        setAgentOptions([{ value: currentUser.id, label }]);
+        setAgentOptions([{ value: currentUser.agentId, label }]);
       }
       return;
     }
-    // Pour les non-agents (ADMIN, RH), charger une liste initiale
     if (agentOptions.length === 0) {
       agentService.searchAgents({ page: 0, size: 20 }).then(response => {
         const opts = response.content.map(a => ({
@@ -91,7 +89,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
     }
   }, [isOpen, isAgent, currentUser, agentOptions.length]);
 
-  // Recherche d'agents (seulement pour les non-agents)
   const searchAgents = useCallback(
     debounce(async (keyword: string) => {
       if (!keyword || keyword.length < 2 || isAgent) return;
@@ -129,7 +126,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
-    // Pour un agent, on ne vérifie pas la présence de idAgent
     if (!isAgent && !form.idAgent) errors.idAgent = 'L’agent est obligatoire';
     if (!form.idTypeConge) errors.idTypeConge = 'Le type de congé est obligatoire';
     if (!form.dateDebut) errors.dateDebut = 'La date de début est obligatoire';
@@ -148,9 +144,8 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
     setSubmitting(true);
     try {
       let payloadAgentId = form.idAgent;
-      // Si l'utilisateur est agent, on force l'id de l'agent connecté
-      if (isAgent && currentUser) {
-        payloadAgentId = currentUser.id;
+      if (isAgent && currentUser?.agentId) {
+        payloadAgentId = currentUser.agentId;
       }
       if (!payloadAgentId) {
         setFieldErrors({ _global: 'Impossible de déterminer l’agent' });
@@ -173,7 +168,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
     }
   };
 
-  // Options du select Type de congé
   const typeOptions = [
     { value: '', label: 'Veuillez sélectionner le type de congé' },
     ...typesConge.map(t => ({
@@ -191,7 +185,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
           </div>
         )}
 
-        {/* Champ Agent : caché pour l'agent, affiché pour ADMIN/RH */}
         {!isAgent && (
           <SearchableSelect
             label="Agent"
@@ -206,7 +199,6 @@ const CongeModal: React.FC<CongeModalProps> = ({ isOpen, onClose, onSave, conge,
           />
         )}
 
-        {/* Pour l'agent, on peut éventuellement afficher une information (optionnel) */}
         {isAgent && (
           <div className="p-3 bg-blue-50 text-blue-700 rounded-lg text-sm border border-blue-200">
             Vous allez créer une demande de congé pour vous‑même.

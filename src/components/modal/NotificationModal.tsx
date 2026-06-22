@@ -14,14 +14,14 @@ interface NotificationModalProps {
     onSave: (data: NotificationPayload) => Promise<void>;
     notification?: {
         id?: number;
-        idUser?: number;
+        agentId?: number;
         message?: string;
     };
 }
 
 const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, onSave, notification }) => {
     const [form, setForm] = useState({
-        idUser: notification?.idUser?.toString() || '',
+        agentId: notification?.agentId?.toString() || '',
         message: notification?.message || '',
     });
 
@@ -45,8 +45,8 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
 
     // S'assurer que l'agent sélectionné (en édition) apparaît dans les options
     useEffect(() => {
-        if (isOpen && form.idUser && !agentOptions.some(opt => opt.value === Number(form.idUser))) {
-            agentService.getAgentById(Number(form.idUser)).then(agent => {
+        if (isOpen && form.agentId && !agentOptions.some(opt => opt.value === Number(form.agentId))) {
+            agentService.getAgentById(Number(form.agentId)).then(agent => {
                 const newOption = {
                     value: agent.id,
                     label: `${agent.nom} ${agent.prenom} (${agent.matricule})`,
@@ -54,12 +54,11 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
                 setAgentOptions(prev => [...prev, newOption]);
             }).catch(console.error);
         }
-    }, [isOpen, form.idUser, agentOptions]);
+    }, [isOpen, form.agentId, agentOptions]);
 
     const searchAgents = useCallback(
         debounce(async (keyword: string) => {
             if (!keyword || keyword.length < 2) {
-                // Si la recherche est trop courte, on recharge la liste initiale
                 if (agentOptions.length === 0) {
                     const response = await agentService.searchAgents({ page: 0, size: 20 });
                     const opts = response.content.map(a => ({
@@ -77,9 +76,8 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
                     value: a.id,
                     label: `${a.nom} ${a.prenom} (${a.matricule})`,
                 }));
-                // Si un agent est déjà sélectionné, on l'ajoute aux options s'il manque
-                if (form.idUser && !opts.some(opt => opt.value === Number(form.idUser))) {
-                    const selectedAgent = await agentService.getAgentById(Number(form.idUser));
+                if (form.agentId && !opts.some(opt => opt.value === Number(form.agentId))) {
+                    const selectedAgent = await agentService.getAgentById(Number(form.agentId));
                     const selectedOpt = {
                         value: selectedAgent.id,
                         label: `${selectedAgent.nom} ${selectedAgent.prenom} (${selectedAgent.matricule})`,
@@ -93,7 +91,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
                 setSearching(false);
             }
         }, 500),
-        [form.idUser, agentOptions.length]
+        [form.agentId, agentOptions.length]
     );
 
     const handleChange = (field: string, value: any) => {
@@ -120,7 +118,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
         setSubmitting(true);
         try {
             const payload: NotificationPayload = {
-                idUser: form.idUser ? Number(form.idUser) : undefined,
+                agentId: form.agentId ? Number(form.agentId) : undefined,
                 message: form.message,
             };
             await onSave(payload);
@@ -145,8 +143,8 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
                 <SearchableSelect
                     label="Destinataire (optionnel)"
                     options={agentOptions}
-                    value={form.idUser ? Number(form.idUser) : null}
-                    onChange={(val) => handleChange('idUser', val ? String(val) : '')}
+                    value={form.agentId ? Number(form.agentId) : null}
+                    onChange={(val) => handleChange('agentId', val ? String(val) : '')}
                     onInputChange={onSearchInputChange}
                     placeholder="Tapez au moins 2 lettres..."
                 />
@@ -156,7 +154,6 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
                     onChange={(e) => handleChange('message', e.target.value)}
                     required
                     error={fieldErrors.message}
-                // Si votre composant Input ne supporte pas textarea, remplacez par <textarea> ou utilisez un composant adapté
                 />
                 <div className="flex justify-end space-x-2 pt-4">
                     <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>

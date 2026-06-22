@@ -3,15 +3,15 @@ import api from '../types/api';
 
 export interface Notification {
   id: number;
-  idUser?: number;
-  userEmail?: string;
+  agentId?: number;      // ← ID de l'agent destinataire
+  agentEmail?: string;   // ← Email de l'agent (pour affichage)
   message: string;
   lu: boolean;
   dateNotification: string;
 }
 
 export interface NotificationPayload {
-  idUser?: number;
+  agentId?: number;      // ← ID de l'agent
   message: string;
 }
 
@@ -25,6 +25,19 @@ export interface PageResponse<T> {
 }
 
 export const notificationsService = {
+  // Récupère toutes les notifications (sans pagination) – pour admin ou filtrage global
+  async getAllNotifications(): Promise<Notification[]> {
+    const response = await api.get('/notifications/all');
+    return response.data;
+  },
+
+  // Récupère les notifications d'un agent spécifique (pour "Mes notifications")
+  async getByAgent(agentId: number): Promise<Notification[]> {
+    const response = await api.get(`/notifications/agent/${agentId}`);
+    return response.data;
+  },
+
+  // Récupération paginée (pour admin) avec recherche
   async getAll(page: number = 0, size: number = 10, keyword: string = ''): Promise<PageResponse<Notification>> {
     let url = `/notifications?page=${page}&size=${size}`;
     if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;

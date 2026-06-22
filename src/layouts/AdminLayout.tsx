@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
-import { 
-  Bars3Icon, 
-  XMarkIcon, 
-  BellIcon, 
+import {
+  Bars3Icon,
+  XMarkIcon,
   EnvelopeIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import Dropdown, { DropdownItem } from '../components/ui/Dropdown';
+import NotificationsDropdown from '../components/NotificationsDropdown ';
 import { useAuth } from '../hooks/useAuth';
 import { menuConfig } from '../config/menu';
 import type { MenuItem } from '../config/menu';
@@ -17,20 +17,21 @@ const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { signOut, user } = useAuth();
-  const userRole = user?.role || 'UTILISATEUR';
 
-  // Filtrage du menu sans mutation (Immutabilité garantie)
+  const userRole = user?.roles?.[0] || 'UTILISATEUR';
+
+  // Filtrer le menu par rôle
   const filterMenuByRole = (items: MenuItem[]): MenuItem[] => {
     return items
-      .filter(item => item.roles.includes(userRole))
-      .map(item => {
+      .filter((item) => item.roles.includes(userRole))
+      .map((item) => {
         if (item.children) {
           const filteredChildren = filterMenuByRole(item.children);
           return { ...item, children: filteredChildren };
         }
         return { ...item };
       })
-      .filter(item => !item.children || item.children.length > 0);
+      .filter((item) => !item.children || item.children.length > 0);
   };
 
   const filteredMenu = filterMenuByRole(menuConfig);
@@ -54,13 +55,13 @@ const AdminLayout: React.FC = () => {
     return location.pathname.startsWith(href);
   };
 
-  const getUserName = () => user ? user.email?.split('@')[0] || 'Utilisateur' : 'Admin User';
+  const getUserName = () => (user ? user.username?.split('@')[0] || 'Utilisateur' : 'Admin User');
   const getUserInitials = () => getUserName().substring(0, 2).toUpperCase();
 
-  // Rendu des éléments du menu (Sidebar)
+  // Rendu du menu
   const MenuItemRenderer = ({ item }: { item: MenuItem }) => {
     const hasChildren = item.children && item.children.length > 0;
-    const isChildActive = hasChildren && item.children!.some(child => isActive(child.href));
+    const isChildActive = hasChildren && item.children!.some((child) => isActive(child.href));
     const [isOpen, setIsOpen] = useState(isChildActive);
 
     if (hasChildren) {
@@ -69,18 +70,24 @@ const AdminLayout: React.FC = () => {
           <button
             onClick={() => setIsOpen(!isOpen)}
             className={`group flex items-center w-full px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 ${
-              isChildActive 
-                ? 'text-white bg-slate-800/60' 
+              isChildActive
+                ? 'text-white bg-slate-800/60'
                 : 'text-slate-400 hover:bg-slate-800/40 hover:text-slate-200'
             }`}
           >
-            <item.icon className={`mr-3 h-5 w-5 flex-shrink-0 transition-colors ${isChildActive ? 'text-blue-400' : 'text-slate-400 group-hover:text-slate-300'}`} />
+            <item.icon
+              className={`mr-3 h-5 w-5 flex-shrink-0 transition-colors ${
+                isChildActive ? 'text-blue-400' : 'text-slate-400 group-hover:text-slate-300'
+              }`}
+            />
             <span className="flex-1 text-left tracking-wide">{item.name}</span>
             <ChevronDownIcon
-              className={`ml-2 h-4 w-4 text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180 text-slate-300' : ''}`}
+              className={`ml-2 h-4 w-4 text-slate-500 transition-transform duration-200 ${
+                isOpen ? 'rotate-180 text-slate-300' : ''
+              }`}
             />
           </button>
-          
+
           {isOpen && (
             <div className="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-1">
               {item.children!.map((child, idx) => (
@@ -98,14 +105,17 @@ const AdminLayout: React.FC = () => {
         <Link
           to={item.href!}
           className={`group relative flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 ${
-            active 
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/10' 
+            active
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/10'
               : 'text-slate-400 hover:bg-slate-800/40 hover:text-slate-200'
           }`}
         >
           {active && <span className="absolute left-0 top-2 bottom-2 w-1 bg-white rounded-r" />}
-          
-          <item.icon className={`mr-3 h-5 w-5 flex-shrink-0 ${active ? 'text-white' : 'text-slate-400 group-hover:text-slate-300'}`} />
+          <item.icon
+            className={`mr-3 h-5 w-5 flex-shrink-0 ${
+              active ? 'text-white' : 'text-slate-400 group-hover:text-slate-300'
+            }`}
+          />
           <span className="tracking-wide">{item.name}</span>
         </Link>
       </div>
@@ -114,14 +124,23 @@ const AdminLayout: React.FC = () => {
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
-      
       {/* --- SIDEBAR MOBILE --- */}
-      <div className={`fixed inset-0 z-50 flex lg:hidden ${sidebarOpen ? 'visible' : 'invisible'}`}>
-        <div 
-          className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300 ${sidebarOpen ? 'opacity-100' : 'opacity-0'}`}
+      <div
+        className={`fixed inset-0 z-50 flex lg:hidden ${
+          sidebarOpen ? 'visible' : 'invisible'
+        }`}
+      >
+        <div
+          className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300 ${
+            sidebarOpen ? 'opacity-100' : 'opacity-0'
+          }`}
           onClick={() => setSidebarOpen(false)}
         />
-        <div className={`relative flex w-68 flex-col bg-slate-900 text-slate-200 transition-transform duration-300 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div
+          className={`relative flex w-68 flex-col bg-slate-900 text-slate-200 transition-transform duration-300 ease-in-out ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
           <div className="absolute top-4 right-0 -mr-12">
             <button
               onClick={() => setSidebarOpen(false)}
@@ -130,22 +149,27 @@ const AdminLayout: React.FC = () => {
               <XMarkIcon className="h-5 w-5" />
             </button>
           </div>
-          
-          {/* Brand Logo Mobile réajusté */}
+
           <div className="flex items-center px-6 h-20 border-b border-slate-800/60">
             <div className="flex items-center space-x-3 pt-2">
               <div className="bg-blue-600 p-2 rounded-xl text-white shadow-lg shadow-blue-500/20 flex items-center justify-center w-10 h-10 flex-shrink-0">
                 <span className="font-black text-lg tracking-wider">GS</span>
               </div>
               <div className="flex flex-col justify-center">
-                <span className="font-bold text-base text-white leading-none tracking-tight mb-1.5">GS-RH</span>
-                <span className="text-[11px] text-slate-500 font-medium leading-none">Ressources Humaines</span>
+                <span className="font-bold text-base text-white leading-none tracking-tight mb-1.5">
+                  GS-RH
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium leading-none">
+                  Ressources Humaines
+                </span>
               </div>
             </div>
           </div>
 
           <nav className="flex-1 py-6 space-y-1 overflow-y-auto custom-scrollbar">
-            {filteredMenu.map((item, idx) => <MenuItemRenderer key={idx} item={item} />)}
+            {filteredMenu.map((item, idx) => (
+              <MenuItemRenderer key={idx} item={item} />
+            ))}
           </nav>
         </div>
       </div>
@@ -153,34 +177,33 @@ const AdminLayout: React.FC = () => {
       {/* --- SIDEBAR DESKTOP --- */}
       <div className="hidden lg:flex lg:flex-shrink-0 shadow-xl shadow-slate-900/10 z-20">
         <div className="flex w-68 flex-col bg-slate-900 text-slate-200">
-          
-          {/* Brand Logo Desktop réajusté avec de l'espace en haut */}
           <div className="flex items-center px-6 h-20 border-b border-slate-800/50">
             <div className="flex items-center space-x-3 pt-2">
               <div className="bg-blue-600 p-2 rounded-xl text-white shadow-md shadow-blue-500/20 flex items-center justify-center w-10 h-10 flex-shrink-0">
                 <span className="font-black text-lg tracking-wider">GS</span>
               </div>
               <div className="flex flex-col justify-center">
-                <span className="font-bold text-base text-white leading-none tracking-tight mb-1.5">GS-RH</span>
-                <span className="text-[11px] text-slate-500 font-medium leading-none">Tableau de bord</span>
+                <span className="font-bold text-base text-white leading-none tracking-tight mb-1.5">
+                  GS-RH
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium leading-none">
+                  Tableau de bord
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Liens de navigation */}
           <nav className="flex-1 py-6 space-y-1 overflow-y-auto custom-scrollbar">
-            {filteredMenu.map((item, idx) => <MenuItemRenderer key={idx} item={item} />)}
+            {filteredMenu.map((item, idx) => (
+              <MenuItemRenderer key={idx} item={item} />
+            ))}
           </nav>
         </div>
       </div>
 
       {/* --- MAIN CONTENT & HEADER --- */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        
-        {/* HEADER MODERNE (Hauteur synchronisée à h-20) */}
         <header className="flex h-20 items-center justify-between px-6 bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm z-10">
-          
-          {/* Bouton Menu Mobile */}
           <div className="flex items-center lg:hidden">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -190,19 +213,17 @@ const AdminLayout: React.FC = () => {
             </button>
           </div>
 
-          {/* Fil d'ariane contextuel */}
           <div className="hidden sm:block text-sm font-medium text-slate-400">
-            Espace sécurisé <span className="text-slate-300 mx-2">/</span> <span className="text-slate-700 capitalize">{userRole.toLowerCase()}</span>
+            Espace sécurisé <span className="text-slate-300 mx-2">/</span>{' '}
+            <span className="text-slate-700 capitalize">{userRole.toLowerCase()}</span>
           </div>
 
-          {/* Actions Profil & Notifications */}
           <div className="flex-1 flex justify-end items-center space-x-4">
+            {/* --- NOTIFICATIONS DROPDOWN (composant dédié) --- */}
             
-            <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl relative transition-colors">
-              <BellIcon className="h-5 w-5" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-            </button>
-            
+            <NotificationsDropdown iconSize={22} badgeSize={18} dropdownWidth={320} />
+
+            {/* --- ENVELOPPE (exemple) --- */}
             <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl relative transition-colors">
               <EnvelopeIcon className="h-5 w-5" />
               <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
@@ -210,7 +231,7 @@ const AdminLayout: React.FC = () => {
 
             <div className="h-5 w-px bg-slate-200 mx-2" />
 
-            {/* Dropdown Utilisateur */}
+            {/* --- PROFIL DROPDOWN --- */}
             <Dropdown
               trigger={
                 <button className="flex items-center space-x-3 p-1.5 pr-3 rounded-xl hover:bg-slate-50 transition-colors focus:outline-none group">
@@ -218,8 +239,12 @@ const AdminLayout: React.FC = () => {
                     {getUserInitials()}
                   </div>
                   <div className="hidden md:flex flex-col text-left">
-                    <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900 transition-colors">{getUserName()}</span>
-                    <span className="text-xs text-slate-400 font-medium capitalize">{userRole.toLowerCase()}</span>
+                    <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900 transition-colors">
+                      {getUserName()}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium capitalize">
+                      {userRole.toLowerCase()}
+                    </span>
                   </div>
                   <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:text-slate-600" />
                 </button>
@@ -228,12 +253,13 @@ const AdminLayout: React.FC = () => {
             >
               <DropdownItem onClick={() => navigate('/profile')}>Mon Profil</DropdownItem>
               <div className="border-t border-slate-100 my-1" />
-              <DropdownItem onClick={handleLogout} className="text-rose-600 hover:bg-rose-50">Déconnexion</DropdownItem>
+              <DropdownItem onClick={handleLogout} className="text-rose-600 hover:bg-rose-50">
+                Déconnexion
+              </DropdownItem>
             </Dropdown>
           </div>
         </header>
 
-        {/* Vue principale */}
         <main className="flex-1 overflow-auto p-8 bg-slate-50/50">
           <Outlet />
         </main>

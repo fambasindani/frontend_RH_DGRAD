@@ -27,6 +27,9 @@ import Missions from './pages/Missions';
 import Primes from './pages/Primes';
 import Retraites from './pages/Retraites';
 import Notifications from './pages/Notifications';
+import Roles from './pages/Roles';
+import Users from './pages/Users';
+import Logs from './pages/Logs';
 
 const PrivateRoute = ({ children }: { children: JSX.Element }) => {
   const { user, isLoading } = useAuth();
@@ -64,6 +67,9 @@ function AppContent() {
         <Route path="primes" element={<Primes />} />
         <Route path="retraites" element={<Retraites />} />
         <Route path="notifications" element={<Notifications />} />
+        <Route path="roles" element={<Roles />} />
+        <Route path="users" element={<Users />} />
+         <Route path="logs" element={<Logs />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
 

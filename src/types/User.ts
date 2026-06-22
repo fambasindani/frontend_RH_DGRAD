@@ -1,10 +1,32 @@
 // src/types/user.ts
-export interface User {
+export interface RoleOption {
   id: number;
-  nom: string;
-  prenom: string;
-  email: string;
-  telephone?: string;
-  role: string;
-  // ... autres champs
+  nomRole: string;
+}
+
+export interface UserResponse {
+  id: number;
+  username: string;
+  agentId: number;
+  agentNom?: string;
+  agentPrenom?: string;
+  agentMatricule?: string;
+  roles: RoleOption[];
+  actif: boolean;
+  dateCreation: string;
+}
+
+export interface UserPayload {
+  agentId: number;
+  roleIds: number[];
+  actif: boolean;
+  password?: string; // obligatoire pour la création
+}
+
+export interface UserListResponse {
+  content: UserResponse[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
 }

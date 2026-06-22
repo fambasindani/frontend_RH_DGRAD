@@ -7,17 +7,21 @@ import type { Column } from '../components/ui/Table';
 import Button from '../components/Button';
 import Card, { CardHeader, CardBody } from '../components/ui/Card';
 import { FaEye, FaEdit, FaTrash, FaPlus, FaSearch } from 'react-icons/fa';
+import { useAuth } from '../hooks/useAuth';
 import api from '../types/api';
 
-//const BACKEND_URL = 'http://127.0.0.1:8083';
-const BACKEND_URL = api.defaults.baseURL?.replace(/\/api$/, '')
+const BACKEND_URL = api.defaults.baseURL?.replace(/\/api$/, '');
 
 const Agents: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth(); // Récupérer l'utilisateur connecté
   const [agents, setAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+
+  const isAgent = user?.roles?.includes('AGENT') ?? false;
+  const isAdminOrRH = user?.roles?.some(r => r === 'ADMIN' || r === 'RH') ?? false;
 
   useEffect(() => {
     const fetchAgents = async () => {
@@ -34,11 +38,20 @@ const Agents: React.FC = () => {
     fetchAgents();
   }, []);
 
-  const filteredAgents = agents.filter(a =>
-    `${a.nom} ${a.postnom} ${a.prenom} ${a.matricule}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  // Filtrage par recherche + restriction selon le rôle
+  const filteredAgents = agents
+    .filter(a =>
+      `${a.nom} ${a.postnom} ${a.prenom} ${a.matricule}`
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    )
+    .filter(a => {
+      if (isAgent) {
+        // L'agent ne voit que son propre profil
+        return a.id === user?.agentId;
+      }
+      return true; // Admin/RH voient tout
+    });
 
   const columns: Column<Agent>[] = [
     {
@@ -117,19 +130,24 @@ const Agents: React.FC = () => {
           >
             <FaEye className="text-blue-600" />
           </button>
-          <button
-            onClick={() => navigate(`/agents/edit/${row.id}`)}
-            className="p-2 rounded-lg hover:bg-amber-50 transition"
-            title="Modifier"
-          >
-            <FaEdit className="text-amber-600" />
-          </button>
-          <button
-            className="p-2 rounded-lg hover:bg-red-50 transition"
-            title="Supprimer"
-          >
-            <FaTrash className="text-red-600" />
-          </button>
+          {/* Afficher les actions (modifier/supprimer) uniquement pour Admin/RH */}
+          {isAdminOrRH && (
+            <>
+              <button
+                onClick={() => navigate(`/agents/edit/${row.id}`)}
+                className="p-2 rounded-lg hover:bg-amber-50 transition"
+                title="Modifier"
+              >
+                <FaEdit className="text-amber-600" />
+              </button>
+              <button
+                className="p-2 rounded-lg hover:bg-red-50 transition"
+                title="Supprimer"
+              >
+                <FaTrash className="text-red-600" />
+              </button>
+            </>
+          )}
         </div>
       )
     }
@@ -151,8 +169,8 @@ const Agents: React.FC = () => {
     );
   }
 
-  const activeCount = agents.filter(a => a.statut).length;
-  const inactiveCount = agents.length - activeCount;
+  const activeCount = filteredAgents.filter(a => a.statut).length;
+  const inactiveCount = filteredAgents.length - activeCount;
 
   return (
     <div className="p-6 space-y-6">
@@ -162,23 +180,25 @@ const Agents: React.FC = () => {
             Gestion des agents
           </h1>
           <p className="text-sm text-gray-500">
-            {agents.length} agents enregistrés
+            {filteredAgents.length} agents enregistrés
           </p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => navigate('/formagent')}
-          icon={<FaPlus />}
-          className="shadow-md"
-        >
-          Nouvel agent
-        </Button>
+        {isAdminOrRH && (
+          <Button
+            variant="primary"
+            onClick={() => navigate('/formagent')}
+            icon={<FaPlus />}
+            className="shadow-md"
+          >
+            Nouvel agent
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl shadow-sm border">
           <p className="text-sm text-gray-500">Total</p>
-          <p className="text-xl font-bold">{agents.length}</p>
+          <p className="text-xl font-bold">{filteredAgents.length}</p>
         </div>
         <div className="bg-white p-4 rounded-xl shadow-sm border">
           <p className="text-sm text-gray-500">Actifs</p>

@@ -2,25 +2,25 @@
 import React, { useState, useEffect } from 'react';
 import { AuthContext } from './AuthContext';
 import { authService } from '../types/authService';
-import type { User } from '../types/authService';
+
 import { AxiosError } from 'axios';
-import { isTokenExpired } from '../utils/token';  // 👈 Import ajouté
+import { isTokenExpired } from '../utils/token';
+import type { AuthUser } from '../types/auth';
+
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null); // <-- Utiliser AuthUser
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const loadStorage = () => {
       try {
         const token = authService.getToken();
-        const storedUser = authService.getUser();
+        const storedUser = authService.getUser(); // doit retourner AuthUser | null
 
-        // 👇 Vérification de l'expiration du token
         if (storedUser && token && !isTokenExpired(token)) {
           setUser(storedUser);
         } else {
-          // Token absent ou expiré : on nettoie
           localStorage.removeItem('token');
           localStorage.removeItem('user');
         }
@@ -35,7 +35,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handleSessionExpired = () => {
       setUser(null);
     };
-    
     window.addEventListener('auth:logout', handleSessionExpired);
     return () => window.removeEventListener('auth:logout', handleSessionExpired);
   }, []);
@@ -43,12 +42,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       const data = await authService.login(email, password);
-      if (data.token) {
-        authService.setSession(data.token, data.email, data.role);
-        setUser({ email: data.email, role: data.role });
-        return { success: true };
-      }
-      return { success: false, error: 'Réponse API invalide' };
+      // data doit contenir token, username, roles, userId, agentId
+      const userData: AuthUser = {
+        username: data.username,
+        roles: data.roles,
+        userId: data.userId,
+        agentId: data.agentId,
+      };
+      authService.setSession(data.token, userData);
+      setUser(userData);
+      return { success: true };
     } catch (err) {
       const error = err as AxiosError;
       console.error('Erreur de connexion:', error);

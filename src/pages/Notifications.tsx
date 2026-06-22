@@ -1,7 +1,8 @@
 // src/pages/Notifications.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import { notificationsService } from '../services/notifications.service';
-import type{ Notification, PageResponse } from '../services/notifications.service';
+import type { Notification } from '../services/notifications.service';
 import Table from '../components/ui/Table';
 import type { Column } from '../components/ui/Table';
 import Button from '../components/Button';
@@ -11,106 +12,119 @@ import Toast from '../components/Toast';
 import { FaPlus, FaEdit, FaTrash, FaSearch, FaCheckCircle } from 'react-icons/fa';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { debounce } from 'lodash';
-import { useAuth } from '../hooks/useAuth';
 
 const Notifications: React.FC = () => {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
-  const [pageSize] = useState(10);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; label: string } | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searching, setSearching] = useState(false);
+
+  const isAgent = user?.roles?.includes('AGENT') ?? false;
+  const isAdmin = user?.roles?.includes('ADMIN') ?? false;
 
   const showToast = (message: string, type: 'success' | 'error' | 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
 
-  const loadNotifications = async (page: number = 0, keyword: string = '') => {
-    setLoading(true);
-    try {
-      const response: PageResponse<Notification> = await notificationsService.getAll(page, pageSize, keyword);
-      setNotifications(response.content);
-      setCurrentPage(response.pageNumber);
-      setTotalPages(response.totalPages);
-      setTotalElements(response.totalElements);
-    } catch (error) {
-      console.error(error);
-      showToast('Erreur lors du chargement', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        let data;
+        if (isAgent) {
+          // L'agent récupère uniquement ses propres notifications
+          if (!user?.agentId) {
+            setNotifications([]);
+            setLoading(false);
+            return;
+          }
+          data = await notificationsService.getByAgent(user.agentId);
+        } else {
+          // Admin voit tout
+          data = await notificationsService.getAllNotifications();
+        }
+        setNotifications(data || []);
+      } catch (err) {
+        console.error(err);
+        setError('Impossible de charger les notifications.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchNotifications();
+  }, [isAgent, user?.agentId]);
 
-  const debouncedSearch = useCallback(
-    debounce((keyword: string) => {
-      loadNotifications(0, keyword);
-    }, 500),
-    []
+  // Filtrer par recherche (message ou email)
+  const filteredNotifications = notifications.filter(n =>
+    n.message.toLowerCase().includes(search.toLowerCase()) ||
+    (n.agentEmail?.toLowerCase() || '').includes(search.toLowerCase())
   );
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setSearchTerm(value);
-    setSearching(true);
-    debouncedSearch(value);
-    setSearching(false);
-  };
-
-  useEffect(() => {
-    loadNotifications(0, '');
-  }, []);
-
   const openAddModal = () => {
+    if (!isAdmin) return;
     setSelectedNotification(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = (notification: Notification) => {
+    if (!isAdmin) return;
     setSelectedNotification(notification);
     setIsModalOpen(true);
   };
 
   const handleSave = async (data: any) => {
-    if (selectedNotification) {
-      await notificationsService.update(selectedNotification.id, data);
-      showToast('Notification modifiée avec succès', 'success');
-    } else {
-      await notificationsService.create(data);
-      showToast('Notification ajoutée avec succès', 'success');
+    if (!isAdmin) return;
+    try {
+      if (selectedNotification) {
+        await notificationsService.update(selectedNotification.id, data);
+        showToast('Notification modifiée', 'success');
+      } else {
+        await notificationsService.create(data);
+        showToast('Notification ajoutée', 'success');
+      }
+      setIsModalOpen(false);
+      // Recharger la liste selon le rôle
+      const freshData = isAgent
+        ? await notificationsService.getByAgent(user!.agentId)
+        : await notificationsService.getAllNotifications();
+      setNotifications(freshData);
+    } catch (error) {
+      showToast('Erreur lors de l’enregistrement', 'error');
     }
-    setIsModalOpen(false);
-    await loadNotifications(currentPage, searchTerm);
   };
 
   const handleMarkAsRead = async (id: number) => {
     try {
       await notificationsService.markAsRead(id);
-      showToast('Notification marquée comme lue', 'success');
-      await loadNotifications(currentPage, searchTerm);
+      showToast('Marquée comme lue', 'success');
+      const freshData = isAgent
+        ? await notificationsService.getByAgent(user!.agentId)
+        : await notificationsService.getAllNotifications();
+      setNotifications(freshData);
     } catch (error) {
-      showToast('Erreur lors du marquage', 'error');
+      showToast('Erreur', 'error');
     }
   };
 
   const handleDeleteClick = (id: number, label: string) => {
+    if (!isAdmin) return;
     setDeleteConfirm({ id, label });
   };
 
   const confirmDelete = async () => {
-    if (!deleteConfirm) return;
+    if (!deleteConfirm || !isAdmin) return;
     try {
       await notificationsService.delete(deleteConfirm.id);
-      showToast('Notification supprimée avec succès', 'success');
-      await loadNotifications(currentPage, searchTerm);
+      showToast('Supprimée', 'success');
+      const freshData = isAgent
+        ? await notificationsService.getByAgent(user!.agentId)
+        : await notificationsService.getAllNotifications();
+      setNotifications(freshData);
     } catch (error) {
       showToast('Erreur lors de la suppression', 'error');
     } finally {
@@ -118,15 +132,9 @@ const Notifications: React.FC = () => {
     }
   };
 
-  const handlePageChange = (newPage: number) => {
-    if (newPage >= 0 && newPage < totalPages) {
-      loadNotifications(newPage, searchTerm);
-    }
-  };
-
   const columns: Column<Notification>[] = [
     { key: 'id', header: 'ID' },
-    { key: 'userEmail', header: 'Destinataire', render: (email) => email || 'Tous' },
+    { key: 'agentEmail', header: 'Destinataire', render: (email) => email || 'Tous' },
     { key: 'message', header: 'Message' },
     {
       key: 'dateNotification',
@@ -148,7 +156,7 @@ const Notifications: React.FC = () => {
               <FaCheckCircle />
             </Button>
           )}
-          {user?.role === 'ADMIN' && (
+          {isAdmin && (
             <>
               <Button size="sm" variant="ghost" onClick={() => openEditModal(row)}>
                 <FaEdit className="text-amber-600" />
@@ -163,31 +171,42 @@ const Notifications: React.FC = () => {
     }
   ];
 
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return <div className="bg-red-50 text-red-700 p-4 rounded-md">{error}</div>;
+  }
+
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+    <div className="p-6 space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Notifications</h1>
-          <p className="text-sm text-gray-500 mt-1">{totalElements} notification(s)</p>
+          <p className="text-sm text-gray-500">{filteredNotifications.length} notification(s)</p>
         </div>
-        {user?.role === 'ADMIN' && (
+        {isAdmin && (
           <Button variant="primary" onClick={openAddModal} icon={<FaPlus />}>
             Nouvelle notification
           </Button>
         )}
       </div>
 
-      <div className="mb-4 flex justify-end">
+      <div className="flex justify-end">
         <div className="relative w-64">
-          <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <FaSearch className="absolute left-3 top-3 text-gray-400" />
           <input
             type="text"
-            placeholder="Rechercher par message ou destinataire..."
-            value={searchTerm}
-            onChange={handleSearchChange}
-            className="pl-10 pr-4 py-2 w-full border rounded-lg focus:ring-2 focus:ring-blue-500"
+            placeholder="Rechercher..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 pr-4 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-64"
           />
-          {searching && <div className="absolute right-3 top-1/2 animate-spin h-4 w-4 border-b-2 border-blue-600 rounded-full" />}
         </div>
       </div>
 
@@ -196,20 +215,7 @@ const Notifications: React.FC = () => {
           <h2 className="text-lg font-semibold">Liste des notifications</h2>
         </CardHeader>
         <CardBody>
-          {loading ? (
-            <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600" /></div>
-          ) : (
-            <>
-              <Table columns={columns} data={notifications} bordered className="w-full" />
-              {totalPages > 1 && (
-                <div className="flex justify-center gap-4 mt-4">
-                  <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 0}>Précédent</Button>
-                  <span className="text-sm text-gray-600">Page {currentPage + 1} / {totalPages}</span>
-                  <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage + 1 >= totalPages}>Suivant</Button>
-                </div>
-              )}
-            </>
-          )}
+          <Table columns={columns} data={filteredNotifications} bordered className="w-full" />
         </CardBody>
       </Card>
 
@@ -218,7 +224,7 @@ const Notifications: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSave}
-        notification={selectedNotification}
+        notification={selectedNotification ? { id: selectedNotification.id, agentId: selectedNotification.agentId, message: selectedNotification.message } : undefined}
       />
 
       {deleteConfirm && (

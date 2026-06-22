@@ -1,19 +1,28 @@
-// src/services/authService.ts
+// src/types/authService.ts
 import api from '../types/api';
 
-export interface User {
-  email: string;
-  role: string;
+// Définition des types utilisateur et réponse
+export interface AuthUser {
+  username: string;        // correspond à l'email
+  roles: string[];
+  userId: number;
+  agentId: number;
 }
 
 export interface AuthResponse {
   token: string;
-  email: string;
-  role: string;
+  type: 'Bearer';
+  username: string;
+  roles: string[];
+  userId: number;
+  agentId: number;
 }
 
+// Service
 export const authService = {
   login: async (email: string, password: string): Promise<AuthResponse> => {
+    // L'endpoint backend utilise 'username' pour l'identifiant, mais on envoie email
+    // (le backend attend probablement 'email' dans le LoginRequest)
     const response = await api.post('/auth/login', { email, password });
     return response.data;
   },
@@ -31,19 +40,23 @@ export const authService = {
     }
   },
 
-  setSession: (token: string, email: string, role: string): void => {
+  setSession: (token: string, user: AuthUser): void => {
     localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify({ email, role }));
+    localStorage.setItem('user', JSON.stringify(user));
   },
 
   getToken: (): string | null => {
     return localStorage.getItem('token');
   },
 
-  getUser: (): User | null => {
+  getUser: (): AuthUser | null => {
     const userStr = localStorage.getItem('user');
     if (userStr) {
-      return JSON.parse(userStr);
+      try {
+        return JSON.parse(userStr) as AuthUser;
+      } catch {
+        return null;
+      }
     }
     return null;
   },

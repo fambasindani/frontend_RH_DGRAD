@@ -1,11 +1,11 @@
 import { createContext } from 'react';
-import type { User } from '../types/authService.ts';
+import type { AuthUser } from '../types/auth';
 
-export interface AuthContextData {
-  user: User | null;
+export interface AuthContextType {
+  user: AuthUser | null;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
 }
 
-export const AuthContext = createContext<AuthContextData>({} as AuthContextData);
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);

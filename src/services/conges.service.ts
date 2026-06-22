@@ -72,6 +72,7 @@ async updateStatus(id: number, statut: string): Promise<Conge> {
 },
 
 
+
   async getById(id: number): Promise<Conge> {
     const response = await api.get(`/conges/${id}`);
     return response.data;

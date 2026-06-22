@@ -12,14 +12,17 @@ import {
   TruckIcon,
   HeartIcon,
   BellIcon,
-  ChartBarIcon
+
+  ClipboardDocumentListIcon,
+  ShieldCheckIcon,
+  UserGroupIcon
 } from '@heroicons/react/24/outline';
 import { FaGraduationCap, FaRegCalendarAlt, FaUserCheck, FaGavel, FaChalkboardTeacher, FaFileContract, FaStar, FaPlane } from 'react-icons/fa';
 
 export interface MenuItem {
   name: string;
   href?: string;
-  icon: React.ComponentType<any>;
+  icon: React.ComponentType<{ className?: string }>;
   roles: string[];
   children?: MenuItem[];
 }
@@ -34,13 +37,12 @@ export const menuConfig: MenuItem[] = [
   {
     name: 'Gestion RH',
     icon: UsersIcon,
-    roles: ['ADMIN', 'RH', 'DIRECTEUR'],
+    roles: ['ADMIN', 'RH', 'DIRECTEUR', 'AGENT'],
     children: [
-      { name: 'Agents & Carrière', href: '/agents', icon: UsersIcon, roles: ['ADMIN', 'RH', 'DIRECTEUR'] },
+      { name: 'Agents & Carrière', href: '/agents', icon: UsersIcon, roles: ['ADMIN', 'RH', 'DIRECTEUR', 'AGENT'] },
       { name: 'Grades', href: '/grades', icon: FaGraduationCap, roles: ['ADMIN', 'RH'] },
       { name: 'Fonctions', href: '/fonctions', icon: BriefcaseIcon, roles: ['ADMIN', 'RH'] },
       { name: 'Directions', href: '/directions', icon: DocumentTextIcon, roles: ['ADMIN', 'RH'] },
-    /*   { name: 'Services', href: '/services', icon: DocumentTextIcon, roles: ['ADMIN', 'RH'] }, */
     ]
   },
   {
@@ -97,16 +99,38 @@ export const menuConfig: MenuItem[] = [
     icon: BellIcon,
     roles: ['ADMIN', 'RH', 'AGENT']
   },
-  {
+
+/*   {
     name: 'Statistiques',
     href: '/statistics',
     icon: ChartBarIcon,
     roles: ['ADMIN', 'RH']
-  },
+  }, */
+  
   {
     name: 'Paramètres',
-    href: '/settings',
     icon: Cog6ToothIcon,
-    roles: ['ADMIN']
+    roles: ['ADMIN'],
+    children: [
+      { 
+        name: 'Utilisateurs', 
+        href: '/users', 
+        icon: UserGroupIcon, 
+        roles: ['ADMIN'] 
+      },
+      { 
+        name: 'Rôles', 
+        href: '/roles', 
+        icon: ShieldCheckIcon, 
+        roles: ['ADMIN'] 
+      },
+      { 
+        name: 'Gestion des logs', 
+        href: '/logs', 
+        icon: ClipboardDocumentListIcon, 
+        roles: ['ADMIN'] 
+      },
+      // Ajoutez d'autres sous-menus si nécessaire
+    ]
   }
 ];

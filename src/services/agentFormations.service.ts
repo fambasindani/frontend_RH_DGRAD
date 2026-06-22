@@ -38,6 +38,23 @@ export const agentFormationsService = {
     return response.data;
   },
 
+    // ✅ Récupérer les inscriptions d'un agent spécifique (pour la page "Mes formations")
+  async getByAgent(agentId: number, page: number = 0, size: number = 10, keyword: string = ''): Promise<PageResponse<AgentFormation>> {
+    let url = `/agent-formations?page=${page}&size=${size}&agentId=${agentId}`;
+    if (keyword) {
+      url += `&keyword=${encodeURIComponent(keyword)}`;
+    }
+    const response = await api.get(url);
+    return response.data;
+  },
+
+   async getAllFormations(): Promise<AgentFormation[]> {
+    // Si votre backend n'a pas d'endpoint sans pagination, vous pouvez utiliser un paramètre size très grand
+    // ou créer un endpoint dédié. Ici on suppose que /agent-formations/all existe.
+    const response = await api.get('/agent-formations/all');
+    return response.data;
+  },
+
   async create(data: AgentFormationPayload): Promise<AgentFormation> {
     const response = await api.post('/agent-formations', data);
     return response.data;

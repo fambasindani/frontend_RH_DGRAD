@@ -15,7 +15,10 @@ import { useAuth } from '../hooks/useAuth';
 
 const Conges: React.FC = () => {
     const { user } = useAuth();
-    const isRHorAdmin = user?.role === 'RH' || user?.role === 'ADMIN';
+    const userRole = user?.roles?.[0] || '';
+
+    const isAgent = userRole === 'AGENT';
+    const isRHorAdmin = userRole === 'RH' || userRole === 'ADMIN';
 
     const [conges, setConges] = useState<Conge[]>([]);
     const [loading, setLoading] = useState(true);
@@ -40,7 +43,13 @@ const Conges: React.FC = () => {
         setLoading(true);
         try {
             const response: PageResponse<Conge> = await congesService.getAll(page, pageSize, agentName);
-            setConges(response.content);
+            // Filtrer côté front pour les agents (ils ne voient que leurs propres demandes)
+            let filtered = response.content;
+            if (isAgent && user?.agentId) {
+                filtered = filtered.filter(c => c.idAgent === user.agentId);
+            }
+            setConges(filtered);
+            // Pour la pagination, on garde les infos de la réponse brute (on pourrait recalculer)
             setCurrentPage(response.pageNumber);
             setTotalPages(response.totalPages);
             setTotalElements(response.totalElements);
@@ -143,11 +152,23 @@ const Conges: React.FC = () => {
                 return <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 flex items-center gap-1"><FaCheck className="h-3 w-3" /> Accepté</span>;
             case 'REFUSE':
                 return <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800 flex items-center gap-1"><FaTimes className="h-3 w-3" /> Refusé</span>;
-            case 'ANNULER':
+            case 'ANNULE':
                 return <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800 flex items-center gap-1"><FaTimes className="h-3 w-3" /> Annulé</span>;
             default:
                 return <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800 flex items-center gap-1"><FaClock className="h-3 w-3" /> En attente</span>;
         }
+    };
+
+    // 🔥 Fonction qui détermine si l'utilisateur peut modifier/supprimer une demande
+    const canModify = (conge: Conge) => {
+        if (isAgent) {
+            // L'agent ne peut modifier/supprimer que ses propres demandes en attente
+            return conge.idAgent === user?.agentId && conge.statut?.toUpperCase() === 'EN_ATTENTE';
+        }
+        if (isRHorAdmin) {
+            return true; // Admin/RH peuvent tout modifier/supprimer
+        }
+        return false;
     };
 
     const columns: Column<Conge>[] = [
@@ -187,7 +208,7 @@ const Conges: React.FC = () => {
                 const isPending = statutUpper === 'EN_ATTENTE';
                 const isAccepted = statutUpper === 'ACCEPTE';
                 return (
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-2 flex-wrap gap-1">
                         {isRHorAdmin && isPending && (
                             <>
                                 <Button size="sm" variant="primary" onClick={() => handleStatusConfirm(row.id, 'ACCEPTE', `${row.agentNom} ${row.agentPrenom}`)}>
@@ -199,16 +220,21 @@ const Conges: React.FC = () => {
                             </>
                         )}
                         {isRHorAdmin && isAccepted && (
-                            <Button size="sm" variant="secondary" onClick={() => handleStatusConfirm(row.id, 'ANNULER', `${row.agentNom} ${row.agentPrenom}`)}>
+                            <Button size="sm" variant="secondary" onClick={() => handleStatusConfirm(row.id, 'ANNULE', `${row.agentNom} ${row.agentPrenom}`)}>
                                 Annuler
                             </Button>
                         )}
-                        <Button size="sm" variant="ghost" onClick={() => openEditModal(row)}>
-                            <FaEdit className="text-amber-600" />
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleDeleteClick(row.id, `${row.agentNom} ${row.agentPrenom}`)}>
-                            <FaTrash className="text-red-600" />
-                        </Button>
+                        {/* 🔥 Boutons Éditer / Supprimer conditionnés par canModify */}
+                        {canModify(row) && (
+                            <>
+                                <Button size="sm" variant="ghost" onClick={() => openEditModal(row)}>
+                                    <FaEdit className="text-amber-600" />
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => handleDeleteClick(row.id, `${row.agentNom} ${row.agentPrenom}`)}>
+                                    <FaTrash className="text-red-600" />
+                                </Button>
+                            </>
+                        )}
                     </div>
                 );
             }
@@ -222,14 +248,13 @@ const Conges: React.FC = () => {
                     <h1 className="text-2xl font-bold text-gray-800">Demandes de congé</h1>
                     <p className="text-sm text-gray-500 mt-1">{totalElements} demande(s) au total</p>
                 </div>
-                {user?.role === 'AGENT' && (
+                {isAgent && (
                     <Button variant="primary" onClick={openAddModal} icon={<FaPlus />}>
                         Nouvelle demande
                     </Button>
                 )}
             </div>
 
-            {/* Barre de recherche */}
             <div className="mb-4 flex justify-end">
                 <div className="relative w-64">
                     <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -288,26 +313,15 @@ const Conges: React.FC = () => {
                 </CardBody>
             </Card>
 
-            {/* <CongeModal
-        key={selectedConge?.id || 'new'}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSave}
-        conge={selectedConge}
-      /> */}
-
-
-
             <CongeModal
                 key={selectedConge?.id || 'new'}
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 onSave={handleSave}
                 conge={selectedConge}
-                currentUser={user}   // ← ajoutez cette prop
+                currentUser={user}
             />
 
-            {/* Modale de confirmation pour changement de statut */}
             {statusConfirm && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
@@ -323,7 +337,6 @@ const Conges: React.FC = () => {
                 </div>
             )}
 
-            {/* Modale de confirmation pour suppression */}
             {deleteConfirm && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">

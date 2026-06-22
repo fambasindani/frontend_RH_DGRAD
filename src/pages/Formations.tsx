@@ -1,8 +1,7 @@
-// src/pages/Formations.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { formationsService } from '../services/formations.service';
 import type { Formation } from '../services/formations.service';
-import type{ PageResponse } from '../services/formations.service';
+import type { PageResponse } from '../services/formations.service';
 import Table from '../components/ui/Table';
 import type { Column } from '../components/ui/Table';
 import Button from '../components/Button';
@@ -12,13 +11,11 @@ import Toast from '../components/Toast';
 import { FaPlus, FaEdit, FaTrash, FaSearch } from 'react-icons/fa';
 import { format } from 'date-fns';
 import { debounce } from 'lodash';
-
-
-
-
-
+import { useAuth } from '../hooks/useAuth';
+import { agentFormationsService } from '../services/agentFormations.service'; // supposé exister
 
 const Formations: React.FC = () => {
+  const { user } = useAuth();
   const [formations, setFormations] = useState<Formation[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
@@ -32,6 +29,9 @@ const Formations: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [searching, setSearching] = useState(false);
 
+  const isAgent = user?.roles?.includes('AGENT') ?? false;
+  const isAdminOrRH = user?.roles?.some(r => r === 'ADMIN' || r === 'RH') ?? false;
+
   const showToast = (message: string, type: 'success' | 'error' | 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
@@ -40,7 +40,22 @@ const Formations: React.FC = () => {
   const loadFormations = async (page: number = 0, keyword: string = '') => {
     setLoading(true);
     try {
-      const response: PageResponse<Formation> = await formationsService.getAll(page, pageSize, keyword);
+      let response: PageResponse<Formation>;
+      if (isAgent && user?.agentId) {
+        // Si agent : récupérer ses formations (via service agentFormations)
+        const agentFormations = await agentFormationsService.getFormationsByAgent(user.agentId, page, pageSize, keyword);
+        // adapter la réponse pour qu'elle ressemble à PageResponse<Formation>
+        response = {
+          content: agentFormations.content,
+          totalElements: agentFormations.totalElements,
+          totalPages: agentFormations.totalPages,
+          pageNumber: agentFormations.pageNumber,
+          size: agentFormations.size
+        };
+      } else {
+        // Admin/RH : toutes les formations
+        response = await formationsService.getAll(page, pageSize, keyword);
+      }
       setFormations(response.content);
       setCurrentPage(response.pageNumber);
       setTotalPages(response.totalPages);
@@ -53,11 +68,16 @@ const Formations: React.FC = () => {
     }
   };
 
+  // Redéclencher le chargement si le rôle change (par ex. après login)
+  useEffect(() => {
+    loadFormations(0, '');
+  }, [user?.agentId]); // dépend de l'agentId pour recharge si changement
+
   const debouncedSearch = useCallback(
     debounce((keyword: string) => {
       loadFormations(0, keyword);
     }, 500),
-    []
+    [user?.agentId] // dépend de l'agentId
   );
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -67,10 +87,6 @@ const Formations: React.FC = () => {
     debouncedSearch(value);
     setSearching(false);
   };
-
-  useEffect(() => {
-    loadFormations(0, '');
-  }, []);
 
   const openAddModal = () => {
     setSelectedFormation(null);
@@ -144,15 +160,19 @@ const Formations: React.FC = () => {
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: '',
       render: (_, row) => (
         <div className="flex space-x-2">
-          <Button size="sm" variant="ghost" onClick={() => openEditModal(row)}>
-            <FaEdit className="text-amber-600" />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => handleDeleteClick(row.id, row.intitule)}>
-            <FaTrash className="text-red-600" />
-          </Button>
+          {isAdminOrRH && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => openEditModal(row)}>
+                <FaEdit className="text-amber-600" />
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => handleDeleteClick(row.id, row.intitule)}>
+                <FaTrash className="text-red-600" />
+              </Button>
+            </>
+          )}
         </div>
       )
     }
@@ -162,12 +182,16 @@ const Formations: React.FC = () => {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Catalogue des formations</h1>
+          <h1 className="text-2xl font-bold text-gray-800">
+            {isAgent ? 'Mes formations' : 'Catalogue des formations'}
+          </h1>
           <p className="text-sm text-gray-500 mt-1">{totalElements} formation(s)</p>
         </div>
-        <Button variant="primary" onClick={openAddModal} icon={<FaPlus />}>
-          Nouvelle formation
-        </Button>
+        {isAdminOrRH && (
+          <Button variant="primary" onClick={openAddModal} icon={<FaPlus />}>
+            Nouvelle formation
+          </Button>
+        )}
       </div>
 
       <div className="mb-4 flex justify-end">
